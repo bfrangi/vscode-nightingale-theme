@@ -7,7 +7,7 @@ class Nightingale():
     average_mass = 20#g
     active_time = ACTIVE_TIME
     
-    def __str__(self):
+    def __str__(self) -> str:
         return f'Name: {self.name}'
     
     def sing(self):

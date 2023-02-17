@@ -634,7 +634,10 @@
       }
     },
     {
-      "scope": "keyword.operator",
+      "scope": [
+        "keyword.operator",
+        "punctuation.separator.annotation.result",
+      ],
       "settings": {
         "foreground": "#f1c57e"
       }
