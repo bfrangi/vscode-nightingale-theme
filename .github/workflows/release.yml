@@ -1,0 +1,96 @@
+name: Release Theme
+
+"on":
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_github_release:
+        description: "Create/update GitHub Release for current package.json version"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package & Publish Extension
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate theme JSON and version
+        id: meta
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const theme = JSON.parse(fs.readFileSync("themes/Nightingale-color-theme.json", "utf8"));
+            if (!pkg.version || !theme.colors || !Array.isArray(theme.tokenColors)) {
+              throw new Error("Invalid package.json or theme structure");
+            }
+            if (process.env.REF_TYPE === "tag" && process.env.REF_NAME !== `v${pkg.version}`) {
+              throw new Error(`Git tag (${process.env.REF_NAME}) does not match package.json version (v${pkg.version})`);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${pkg.version}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `vsix=vscode-nightingale-theme-${pkg.version}.vsix\n`);
+          '
+
+      - name: Package .vsix
+        env:
+          VSIX_FILE: ${{ steps.meta.outputs.vsix }}
+        run: |
+          npx --yes @vscode/vsce package --out "$VSIX_FILE"
+          ls -lh "$VSIX_FILE"
+
+      - name: Create or update GitHub Release
+        if: github.ref_type == 'tag' || inputs.publish_github_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          VSIX_FILE: ${{ steps.meta.outputs.vsix }}
+        run: |
+          TAG="v${VERSION}"
+          NOTES="Full Changelog [here](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VSIX_FILE" --clobber
+          else
+            gh release create "$TAG" "$VSIX_FILE" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes "$NOTES"
+          fi
+
+      - name: Publish to Visual Studio Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VSIX_FILE: ${{ steps.meta.outputs.vsix }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::warning::VSCE_PAT secret is not configured; skipping Visual Studio Marketplace publish."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --packagePath "$VSIX_FILE" --pat "$VSCE_PAT"
+
+      - name: Publish to Open VSX Registry
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          VSIX_FILE: ${{ steps.meta.outputs.vsix }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::warning::OVSX_PAT secret is not configured; skipping Open VSX Registry publish."
+            exit 0
+          fi
+          npx --yes ovsx publish "$VSIX_FILE" --pat "$OVSX_PAT"
