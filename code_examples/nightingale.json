@@ -1,11 +1,11 @@
 {
-	"name": "Common Nightingale",
-	"scientific_name": "Common Nightingale",
+    "name": "Common Nightingale",
+    "scientific_name": "Luscinia megarhynchos",
     "population_status": "stable",
     "average_mass": "20g",
     "active_time": "Night (10 p.m. to 7 a.m.)",
     "sub_species": [
-        { 
+        {
             "name": "Western nightingale",
             "scientific_name": "L. m. megarhynchos",
             "description": "Western Europe, North Africa and Asia Minor, wintering in tropical Africa"
@@ -22,5 +22,3 @@
         }
     ]
 }
-
-
